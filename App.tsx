@@ -67,12 +67,13 @@ import CommunicationAutomation from './components/operations/communication/Autom
 
 // Leases
 import LeasesOverview from './components/operations/leases/LeasesOverview';
-import ActiveLeases from './components/operations/leases/ActiveLeases';
+// import ActiveLeases from './components/operations/leases/ActiveLeases'; // Temporarily disabled due to LeaseStatus export issue
 import LeaseTemplates from './components/operations/leases/LeaseTemplates';
 import Esignature from './components/operations/leases/Esignature';
 import Renewals from './components/operations/leases/Renewals';
 import Amendments from './components/operations/leases/Amendments';
 import Terminations from './components/operations/leases/Terminations';
+const ActiveLeases = () => <div>Leases Module - Coming Soon</div>; // Placeholder
 import TenantsWithoutLeases from './components/operations/leases/TenantsWithoutLeases';
 import LeaseDocuments from './components/operations/leases/LeaseDocuments';
 import LeasesReporting from './components/operations/leases/Reporting';

@@ -1940,7 +1940,7 @@ const ActiveTenants: React.FC = () => {
 
             {/* Filters */}
             <div className="flex gap-2 overflow-x-auto pb-2">
-                {['All', 'Active', 'Overdue', 'Notice', 'Vacated'].map(status => (
+                {['All', 'Active', 'Overdue', 'Notice', 'Vacated', 'Pending', 'Inactive'].map(status => (
                     <button
                         key={status}
                         onClick={() => setActiveFilter(status)}

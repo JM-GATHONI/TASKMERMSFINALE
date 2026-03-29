@@ -6,34 +6,7 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Sella</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-      tailwind.config = {
-        theme: {
-          extend: {
-            colors: {
-              'primary': {
-                'DEFAULT': '#9D1F15', // Brand Primary
-                'dark': '#7A1810',
-                'light': '#C43E32'
-              },
-              'secondary': {
-                'DEFAULT': '#F39C2A', // Brand Secondary
-                'dark': '#D6861E'
-              },
-              'light-bg': '#F8F9FA'
-            },
-            zIndex: {
-              'header': '50',
-              'sidebar': '40',
-              'modal': '100',
-            }
-          }
-        }
-      }
-    </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
       :root {
         --header-height: 112px; /* 64px top + 48px nav */
@@ -163,21 +136,10 @@
         background-color: #D6861E; /* Secondary Dark */
       }
     </style>
-  <script type="importmap">
-{
-  "imports": {
-    "react": "https://aistudiocdn.com/react@^19.2.0",
-    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/",
-    "react/": "https://aistudiocdn.com/react@^19.2.0/",
-    "react-chartjs-2": "https://aistudiocdn.com/react-chartjs-2@^5.3.1",
-    "chart.js": "https://aistudiocdn.com/chart.js@^4.5.1"
-  }
-}
-</script>
+
   </head>
   <body>
     <div id="root"></div>
     <script type="module" src="./index.tsx"></script>
-  <script type="module" src="/index.tsx"></script>
 </body>
 </html>

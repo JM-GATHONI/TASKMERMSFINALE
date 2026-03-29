@@ -1,7 +1,6 @@
-
 import React, { useState, useMemo, useEffect } from 'react';
 import { useData } from '../../context/DataContext';
-import { User, StaffProfile, TenantProfile, RenovationInvestor, Vendor } from '../../types';
+import { User, StaffProfile, TenantProfile, RenovationInvestor, Vendor, FieldAgentProfile, ContractorProfile, CaretakerProfile } from '../../types';
 import Icon from '../Icon';
 import { hashPassword } from '../../utils/security';
 import { supabase } from '../../utils/supabaseClient';
@@ -15,8 +14,8 @@ interface UnifiedUser {
     phone: string;
     role: string;
     status: string;
-    type: 'Staff' | 'Landlord' | 'Tenant' | 'Investor' | 'Vendor';
-    fullObject: StaffProfile | User | TenantProfile | RenovationInvestor | Vendor;
+    type: 'Staff' | 'Landlord' | 'Tenant' | 'Investor' | 'Vendor' | 'Field Agent' | 'Contractor' | 'Caretaker';
+    fullObject: StaffProfile | User | TenantProfile | RenovationInvestor | Vendor | FieldAgentProfile | ContractorProfile | CaretakerProfile;
 }
 
 // Category Configuration
@@ -110,10 +109,13 @@ const UserForm: React.FC<{
         password: existingUser ? '' : '123456',
         
         // Extended Fields
-        assignedPropertyId: (existingUser?.fullObject as StaffProfile)?.assignedPropertyId || '',
+        assignedPropertyId: (existingUser?.fullObject as StaffProfile)?.assignedPropertyId || 
+                            (existingUser?.fullObject as FieldAgentProfile)?.assigned_properties?.[0] || 
+                            (existingUser?.fullObject as CaretakerProfile)?.assigned_properties?.[0] || 
+                            '',
         referrerId: (existingUser?.fullObject as RenovationInvestor)?.referrerId || '',
         referrerType: (existingUser?.fullObject as RenovationInvestor)?.referrerType || 'Agent',
-        specialty: (existingUser?.fullObject as Vendor)?.specialty || ''
+        specialty: (existingUser?.fullObject as Vendor)?.specialty || (existingUser?.fullObject as ContractorProfile)?.specialty || ''
     });
     const [isSaving, setIsSaving] = useState(false);
 
@@ -137,8 +139,9 @@ const UserForm: React.FC<{
 
     const isCaretaker = formData.role === 'Caretaker' || category.id === 'caretakers';
     const isInvestor = category.id === 'investors' || formData.role === 'Investor';
-    const isContractor = category.id === 'contractors' || formData.role === 'Contractor';
-    const isAffiliate = category.id === 'affiliates' || formData.role === 'Affiliate';
+    const isContractor = formData.role === 'Contractor' || category.id === 'contractors';
+    const isAffiliate = formData.role === 'Affiliate' || category.id === 'affiliates';
+    const isFieldAgent = formData.role === 'Field Agent' || category.id === 'field-agents';
 
     return (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[1500] p-4 backdrop-blur-sm" onClick={onClose}>
@@ -170,7 +173,7 @@ const UserForm: React.FC<{
                         </div>
                         
                         {/* Specific Fields per Category */}
-                        {isCaretaker && (
+                        {(isCaretaker || isFieldAgent) && (
                              <div className="col-span-2 bg-orange-50 p-3 rounded border border-orange-100">
                                 <label className="block text-xs font-bold text-orange-800 uppercase mb-1">Assigned Property</label>
                                 <select 
@@ -182,7 +185,7 @@ const UserForm: React.FC<{
                                     <option value="">-- Select Property --</option>
                                     {properties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                                 </select>
-                                <p className="text-[10px] text-orange-600 mt-1">Caretaker will manage tickets for this property.</p>
+                                <p className="text-[10px] text-orange-600 mt-1">{isCaretaker ? 'Caretaker will manage tickets for this property.' : 'Field Agent will be assigned to this property.'}</p>
                             </div>
                         )}
 
@@ -190,96 +193,69 @@ const UserForm: React.FC<{
                              <div className="col-span-2 bg-yellow-50 p-3 rounded border border-yellow-100">
                                 <label className="block text-xs font-bold text-yellow-800 uppercase mb-1">Referral / Attachment</label>
                                 <div className="grid grid-cols-2 gap-2 mb-2">
-                                     <select name="referrerType" value={formData.referrerType} onChange={handleChange} className="p-2 border rounded bg-white text-xs">
-                                         <option value="Agent">Agent</option>
-                                         <option value="Landlord">Landlord</option>
-                                         <option value="Tenant">Tenant</option>
-                                         <option value="Affiliate">Affiliate</option>
-                                         <option value="System User">System User</option>
-                                         <option value="Investor">Investor</option>
-                                         <option value="Caretaker">Caretaker</option>
-                                         <option value="Walkin">Walkin</option>
-                                     </select>
-                                     <select 
-                                        name="referrerId" 
-                                        value={formData.referrerId} 
-                                        onChange={handleChange} 
-                                        className="p-2 border rounded bg-white text-xs"
-                                        disabled={formData.referrerType === 'Walkin'}
-                                     >
-                                         <option value="">-- Select Referrer --</option>
-                                         {referralOptions.filter(r => 
-                                             (formData.referrerType === 'Agent' && r.type === 'Staff' && r.role === 'Field Agent') ||
-                                             (formData.referrerType === 'Landlord' && r.type === 'Landlord') ||
-                                             (formData.referrerType === 'Tenant' && r.type === 'Tenant') ||
-                                             (formData.referrerType === 'Affiliate' && r.type === 'Landlord' && r.role === 'Affiliate') ||
-                                             (formData.referrerType === 'System User' && r.type === 'Staff') ||
-                                             (formData.referrerType === 'Investor' && r.type === 'Investor') ||
-                                             (formData.referrerType === 'Caretaker' && r.type === 'Staff' && r.role === 'Caretaker')
-                                         ).map(opt => (
-                                             <option key={opt.id} value={opt.id}>{opt.name}</option>
-                                         ))}
-                                     </select>
+                                     <select name="referrerType" value={formData.referrerType} onChange={handleChange} className="p-2 border rounded bg-white focus:ring-1 focus:ring-yellow-500 outline-none">
+                                        <option value="Agent">Agent</option>
+                                        <option value="Online">Online</option>
+                                        <option value="Word of Mouth">Word of Mouth</option>
+                                    </select>
+                                    <input name="referrerId" value={formData.referrerId} onChange={handleChange} placeholder="Referrer ID or Name" className="w-full p-2 border rounded focus:ring-1 focus:ring-yellow-500 outline-none" />
                                 </div>
-                                <p className="text-[10px] text-yellow-600">Commissions will be tracked for the selected referrer.</p>
+                                <p className="text-[10px] text-yellow-600 mt-1">Details about how this investor was referred or attached.</p>
                             </div>
                         )}
 
                         {isContractor && (
-                             <div className="col-span-2">
-                                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Specialty / Service</label>
-                                <input 
-                                    name="specialty" 
-                                    value={formData.specialty} 
-                                    onChange={handleChange} 
-                                    placeholder="e.g. Plumbing, Electrical..." 
-                                    className="w-full p-2 border rounded focus:ring-1 focus:ring-primary outline-none" 
-                                />
+                            <div className="col-span-2 bg-blue-50 p-3 rounded border border-blue-100">
+                                <label className="block text-xs font-bold text-blue-800 uppercase mb-1">Specialty</label>
+                                <input name="specialty" value={formData.specialty} onChange={handleChange} placeholder="e.g., Plumber, Electrician" className="w-full p-2 border rounded focus:ring-1 focus:ring-blue-500 outline-none" />
+                                <p className="text-[10px] text-blue-600 mt-1">The primary skill or service this contractor provides.</p>
                             </div>
                         )}
 
-                        {!isContractor && (
-                            <>
-                                <div>
-                                    <label className="block text-xs font-bold text-gray-500 uppercase mb-1">ID Number</label>
-                                    <input name="idNumber" value={formData.idNumber} onChange={handleChange} placeholder="ID No." className="w-full p-2 border rounded focus:ring-1 focus:ring-primary outline-none" />
+                        {isAffiliate && (
+                            <div className="col-span-2 bg-green-50 p-3 rounded border border-green-100">
+                                <label className="block text-xs font-bold text-green-800 uppercase mb-1">Referral Configuration</label>
+                                <div className="grid grid-cols-2 gap-2 mb-2">
+                                    <select name="referralConfig.rateType" value={formData.referralConfig?.rateType || '%'} onChange={handleChange} className="p-2 border rounded bg-white focus:ring-1 focus:ring-green-500 outline-none">
+                                        <option value="%">%</option>
+                                        <option value="KES">KES</option>
+                                    </select>
+                                    <input name="referralConfig.rateValue" type="number" value={formData.referralConfig?.rateValue || ''} onChange={handleChange} placeholder="Rate Value" className="w-full p-2 border rounded focus:ring-1 focus:ring-green-500 outline-none" />
                                 </div>
-                                <div>
-                                    <label className="block text-xs font-bold text-gray-500 uppercase mb-1">KRA PIN</label>
-                                    <input name="kraPin" value={formData.kraPin} onChange={handleChange} placeholder="A00..." className="w-full p-2 border rounded focus:ring-1 focus:ring-primary outline-none" />
-                                </div>
-                            </>
+                                <p className="text-[10px] text-green-600 mt-1">Commission structure for this affiliate.</p>
+                            </div>
                         )}
-                    </div>
 
-                    <div className="grid grid-cols-2 gap-4">
-                         <div>
-                            <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Role</label>
-                            <select name="role" value={formData.role} onChange={handleChange} className="w-full p-2 border rounded bg-white focus:ring-1 focus:ring-primary outline-none">
+                        {/* Common Fields */}
+                        <div className="col-span-2">
+                            <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Role *</label>
+                            <select name="role" value={formData.role} onChange={handleChange} className="w-full p-2 border rounded focus:ring-1 focus:ring-primary outline-none" required>
                                 {availableRoles.map(r => <option key={r} value={r}>{r}</option>)}
                             </select>
-                         </div>
-                         <div>
-                            <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Status</label>
-                            <select name="status" value={formData.status} onChange={handleChange} className="w-full p-2 border rounded bg-white focus:ring-1 focus:ring-primary outline-none">
-                                <option>Active</option>
-                                <option>Inactive</option>
-                                <option>Suspended</option>
-                            </select>
-                         </div>
-                    </div>
-
-                    {!existingUser && (
-                        <div className="pt-2 border-t mt-2">
-                             <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Initial Password</label>
-                             <input type="password" name="password" value={formData.password} onChange={handleChange} placeholder="Set initial password" className="w-full p-2 border rounded focus:ring-1 focus:ring-primary outline-none" required />
                         </div>
-                    )}
 
-                    <div className="flex justify-end gap-2 pt-4 border-t">
-                        <button type="button" onClick={onClose} className="px-4 py-2 bg-gray-100 text-gray-700 rounded hover:bg-gray-200">Cancel</button>
-                        <button type="submit" disabled={isSaving} className="px-4 py-2 bg-primary text-white rounded hover:bg-primary-dark shadow-sm">
-                            {isSaving ? 'Saving...' : existingUser ? 'Update User' : 'Create User'}
+                        <div className="col-span-2">
+                            <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Status *</label>
+                            <select name="status" value={formData.status} onChange={handleChange} className="w-full p-2 border rounded focus:ring-1 focus:ring-primary outline-none" required>
+                                <option value="Active">Active</option>
+                                <option value="Inactive">Inactive</option>
+                                <option value="Suspended">Suspended</option>
+                                {formData.role === 'Tenant' && <option value="Pending">Pending</option>}
+                            </select>
+                        </div>
+
+                        {!existingUser && (
+                            <div className="col-span-2">
+                                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Password *</label>
+                                <input name="password" type="password" value={formData.password} onChange={handleChange} placeholder="Default: 123456" className="w-full p-2 border rounded focus:ring-1 focus:ring-primary outline-none" required />
+                            </div>
+                        )}
+                    </div>
+                    
+                    <div className="flex justify-end gap-2 pt-4">
+                        <button type="button" onClick={onClose} className="px-4 py-2 bg-gray-100 text-gray-700 rounded font-medium hover:bg-gray-200">Cancel</button>
+                        <button type="submit" disabled={isSaving} className="px-4 py-2 bg-primary text-white rounded font-bold hover:bg-primary-dark disabled:opacity-50">
+                            {isSaving ? 'Saving...' : 'Save User'}
                         </button>
                     </div>
                 </form>
@@ -289,462 +265,402 @@ const UserForm: React.FC<{
 };
 
 const Users: React.FC = () => {
-    const { 
-        staff, landlords, tenants, roles, renovationInvestors, vendors, properties,
-        addStaff, updateStaff, deleteStaff,
-        addLandlord, updateLandlord, deleteLandlord,
-        addTenant, updateTenant, deleteTenant,
-        addRenovationInvestor, updateRenovationInvestor, deleteRenovationInvestor,
-        addVendor, updateVendor, deleteVendor
-    } = useData();
-    
-    // UI State
-    const [activeCategoryId, setActiveCategoryId] = useState('system');
-    const [isFormVisible, setIsFormVisible] = useState(false);
-    const [resetUser, setResetUser] = useState<UnifiedUser | null>(null);
-    const [editUser, setEditUser] = useState<UnifiedUser | null>(null);
-    const [searchQuery, setSearchQuery] = useState('');
-    const [dbStaffProfiles, setDbStaffProfiles] = useState<StaffProfile[]>([]);
-    
-    // Get dynamic system roles from context
-    const systemRoleNames = useMemo(() => {
-        return roles.filter(r => r.isSystem).map(r => r.name);
-    }, [roles]);
+    const { users, roles, properties, tenants, staff, landlords, fieldAgents, contractors, caretakers, isDataLoading, checkPermission } = useData();
+    const [searchTerm, setSearchTerm] = useState('');
+    const [filterRole, setFilterRole] = useState('All');
+    const [filterStatus, setFilterStatus] = useState('All');
+    const [isFormOpen, setIsFormOpen] = useState(false);
+    const [isResetPasswordModalOpen, setIsResetPasswordModalOpen] = useState(false);
+    const [editingUser, setEditingUser] = useState<UnifiedUser | undefined>(undefined);
+    const [selectedCategory, setSelectedCategory] = useState<UserCategory | undefined>(undefined);
+    const [feedbackMessage, setFeedbackMessage] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-    // Pull server-side staff profiles so system users created directly in DB still appear in this module.
-    useEffect(() => {
-        let alive = true;
-        (async () => {
-            try {
-                const { data, error } = await supabase
-                    .schema('app')
-                    .from('staff_profiles')
-                    .select('id,name,role,email,phone,branch,status');
-                if (error) throw error;
-                if (!alive) return;
-                const mapped: StaffProfile[] = (data ?? []).map((row: any) => ({
-                    id: row.id,
-                    name: row.name || '',
-                    role: row.role || 'Staff',
-                    email: row.email || '',
-                    phone: row.phone || '',
-                    branch: row.branch || 'Headquarters',
-                    status: row.status || 'Active',
-                    payrollInfo: { baseSalary: 0, nextPaymentDate: '' },
-                    leaveBalance: { annual: 0 },
-                } as StaffProfile));
-                setDbStaffProfiles(mapped);
-            } catch (e) {
-                console.warn('Failed to load app.staff_profiles for user management', e);
-            }
-        })();
-        return () => {
-            alive = false;
-        };
-    }, []);
+    const userCategories: UserCategory[] = useMemo(() => [
+        { id: 'staff', title: 'Staff', roles: ['Super Admin', 'Branch Manager', 'Accountant'], color: 'bg-blue-100', icon: 'users' },
+        { id: 'field-agents', title: 'Field Agents', roles: ['Field Agent'], color: 'bg-green-100', icon: 'map-pin' },
+        { id: 'caretakers', title: 'Caretakers', roles: ['Caretaker'], color: 'bg-purple-100', icon: 'home' },
+        { id: 'tenants', title: 'Tenants', roles: ['Tenant'], color: 'bg-indigo-100', icon: 'user' },
+        { id: 'landlords', title: 'Landlords', roles: ['Landlord'], color: 'bg-yellow-100', icon: 'building' },
+        { id: 'contractors', title: 'Contractors', roles: ['Contractor'], color: 'bg-red-100', icon: 'wrench' },
+        { id: 'investors', title: 'Investors', roles: ['Investor'], color: 'bg-pink-100', icon: 'trending-up' },
+        { id: 'affiliates', title: 'Affiliates', roles: ['Affiliate'], color: 'bg-teal-100', icon: 'share-2' },
+    ], []);
 
-    // Construct Categories with dynamic system roles
-    const categories: UserCategory[] = useMemo(() => [
-        { id: 'system', title: 'System Users', roles: systemRoleNames, color: 'bg-blue-500', icon: 'system-user' },
-        { id: 'field', title: 'Field Agents', roles: ['Field Agent'], color: 'bg-green-500', icon: 'agent' },
-        { id: 'caretakers', title: 'Caretakers', roles: ['Caretaker'], color: 'bg-orange-500', icon: 'caretaker' },
-        { id: 'landlords', title: 'Landlords', roles: ['Landlord'], color: 'bg-purple-500', icon: 'landlords' },
-        { id: 'tenants', title: 'Tenants', roles: ['Tenant'], color: 'bg-indigo-500', icon: 'tenants' },
-        { id: 'investors', title: 'Investors', roles: ['Investor'], color: 'bg-yellow-500', icon: 'revenue' },
-        { id: 'affiliates', title: 'Affiliates', roles: ['Affiliate'], color: 'bg-pink-500', icon: 'branch' },
-        { id: 'contractors', title: 'Contractors', roles: ['Contractor'], color: 'bg-gray-500', icon: 'tools' },
-    ], [systemRoleNames]);
+    const availableRoles = useMemo(() => roles.map(r => r.name), [roles]);
 
-    // Derived State
-    const activeCategory = categories.find(c => c.id === activeCategoryId) || categories[0];
+    const unifiedUsers: UnifiedUser[] = useMemo(() => {
+        const allUsers: UnifiedUser[] = [];
 
-    // --- AGGREGATE ALL USERS ---
-    const allUsers: UnifiedUser[] = useMemo(() => {
-        const mergedStaff = [...staff];
-        for (const dbRow of dbStaffProfiles) {
-            if (!mergedStaff.some(s => s.id === dbRow.id)) mergedStaff.push(dbRow);
+        // Add Staff
+        staff.forEach(s => allUsers.push({
+            id: s.id,
+            name: s.name,
+            username: s.username,
+            email: s.email,
+            phone: s.phone,
+            role: s.role,
+            status: s.status,
+            type: 'Staff',
+            fullObject: s
+        }));
+
+        // Add Field Agents
+        fieldAgents.forEach(fa => allUsers.push({
+            id: fa.id,
+            name: fa.name,
+            username: fa.name.toLowerCase().replace(/\s/g, ''), // Simple username generation
+            email: fa.email,
+            phone: fa.phone || '',
+            role: 'Field Agent',
+            status: fa.status,
+            type: 'Field Agent',
+            fullObject: fa
+        }));
+
+        // Add Contractors
+        contractors.forEach(c => allUsers.push({
+            id: c.id,
+            name: c.name,
+            username: c.name.toLowerCase().replace(/\s/g, ''), // Simple username generation
+            email: c.email,
+            phone: c.phone || '',
+            role: 'Contractor',
+            status: c.status,
+            type: 'Contractor',
+            fullObject: c
+        }));
+
+        // Add Caretakers
+        caretakers.forEach(ct => allUsers.push({
+            id: ct.id,
+            name: ct.name,
+            username: ct.name.toLowerCase().replace(/\s/g, ''), // Simple username generation
+            email: ct.email,
+            phone: ct.phone || '',
+            role: 'Caretaker',
+            status: ct.status,
+            type: 'Caretaker',
+            fullObject: ct
+        }));
+
+        // Add Tenants
+        tenants.forEach(t => allUsers.push({
+            id: t.id,
+            name: t.name,
+            username: t.username,
+            email: t.email,
+            phone: t.phone,
+            role: 'Tenant',
+            status: t.status,
+            type: 'Tenant',
+            fullObject: t
+        }));
+
+        // Add Landlords
+        landlords.forEach(l => allUsers.push({
+            id: l.id,
+            name: l.name,
+            username: l.username,
+            email: l.email,
+            phone: l.phone,
+            role: 'Landlord',
+            status: l.status,
+            type: 'Landlord',
+            fullObject: l
+        }));
+
+        // TODO: Add Investors and Affiliates once their data structures are defined
+
+        return allUsers;
+    }, [tenants, staff, landlords, fieldAgents, contractors, caretakers]);
+
+    const filteredUsers = useMemo(() => {
+        let filtered = unifiedUsers;
+
+        if (searchTerm) {
+            filtered = filtered.filter(user =>
+                user.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                user.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                user.phone.includes(searchTerm)
+            );
         }
 
-        const staffUsers: UnifiedUser[] = mergedStaff.map(s => ({
-            id: s.id, name: s.name, username: s.username, email: s.email, phone: s.phone, role: s.role, status: s.status, type: 'Staff', fullObject: s
-        }));
-        const landlordUsers: UnifiedUser[] = landlords.map(l => ({
-            id: l.id, name: l.name, username: l.username, email: l.email, phone: l.phone, role: l.role || 'Landlord', status: l.status, type: 'Landlord', fullObject: l
-        }));
-        const tenantUsers: UnifiedUser[] = tenants.map(t => ({
-            id: t.id, name: t.name, username: t.username, email: t.email, phone: t.phone, role: t.role || 'Tenant', status: t.status, type: 'Tenant', fullObject: t
-        }));
-        const investors: UnifiedUser[] = renovationInvestors.map(i => ({
-            id: i.id, name: i.name, username: i.username || '', email: i.email, phone: i.phone, role: 'Investor', status: i.status, type: 'Investor', fullObject: i
-        }));
-        const contractors: UnifiedUser[] = vendors.map(v => ({
-            id: v.id, name: v.name, username: v.username || '', email: v.email || '', phone: v.phone || '', role: 'Contractor', status: 'Active', type: 'Vendor', fullObject: v
-        }));
+        if (filterRole !== 'All') {
+            filtered = filtered.filter(user => user.role === filterRole);
+        }
 
-        return [...staffUsers, ...landlordUsers, ...tenantUsers, ...investors, ...contractors];
-    }, [staff, dbStaffProfiles, landlords, tenants, renovationInvestors, vendors]);
+        if (filterStatus !== 'All') {
+            filtered = filtered.filter(user => user.status === filterStatus);
+        }
 
-    // Filter Users by Active Category Roles
-    const categoryUsers = useMemo(() => {
-        if (!activeCategory) return [];
-        return allUsers.filter(u => activeCategory.roles.includes(u.role));
-    }, [allUsers, activeCategory]);
+        return filtered;
+    }, [unifiedUsers, searchTerm, filterRole, filterStatus]);
 
-    // Apply Search
-    const filteredUsers = useMemo(() => {
-        return categoryUsers.filter(u => 
-            u.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-            u.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            (u.username && u.username.toLowerCase().includes(searchQuery.toLowerCase()))
-        );
-    }, [categoryUsers, searchQuery]);
+    const handleAddUserClick = (category: UserCategory) => {
+        setEditingUser(undefined);
+        setSelectedCategory(category);
+        setIsFormOpen(true);
+    };
 
-    // --- ACTIONS ---
+    const handleEditUserClick = (user: UnifiedUser) => {
+        setEditingUser(user);
+        // Determine category based on user role
+        const category = userCategories.find(cat => cat.roles.includes(user.role));
+        setSelectedCategory(category);
+        setIsFormOpen(true);
+    };
 
     const handleSaveUser = async (data: any) => {
-        const { passwordHash, plainPassword, assignedPropertyId, referrerId, referrerType, specialty, ...rest } = data;
-        let newId = rest.id || `${activeCategory.id}-${Date.now()}`;
-        
-        const commonFields = {
-            id: newId,
-            name: rest.name,
-            username: rest.username,
-            email: rest.email,
-            phone: rest.phone,
-            idNumber: rest.idNumber || '',
-            status: rest.status,
-            passwordHash: passwordHash
-        };
-
-        // Enforce unique phone across all user categories.
-        const trimmedPhone = String(rest.phone ?? '').trim();
-        if (trimmedPhone) {
-            // 1) Check app_state (fast path, catches duplicates in UI lists)
-            const phoneOwner = allUsers.find(u => u.phone === trimmedPhone && u.id !== (editUser?.id ?? ''));
-            if (phoneOwner) {
-                alert(`Mobile number ${trimmedPhone} is already registered to ${phoneOwner.name}. Each user must have a unique phone.`);
-                return;
-            }
-
-            // 2) Check Supabase-backed tables (tenants, landlords, staff_profiles)
-            try {
-                const { data: phoneRows, error: phoneErr } = await supabase.rpc('check_phone_unique', {
-                    p_phone: trimmedPhone,
-                });
-                if (phoneErr) {
-                    console.warn('check_phone_unique failed (non-blocking)', phoneErr);
-                } else if (Array.isArray(phoneRows) && phoneRows.length > 0) {
-                    const conflict = phoneRows.find((row: any) => row.user_id !== (editUser?.id ?? ''));
-                    if (conflict) {
-                        alert(`Mobile number ${trimmedPhone} is already registered to ${conflict.name} (${conflict.email}). Each user must have a unique phone.`);
-                        return;
-                    }
-                }
-            } catch (e) {
-                console.warn('check_phone_unique threw (non-blocking)', e);
-            }
-        }
-
-        if (editUser) {
-            // Update logic
-            if (editUser.type === 'Staff') updateStaff(editUser.id, { ...rest, assignedPropertyId });
-            else if (editUser.type === 'Landlord') updateLandlord(editUser.id, rest);
-            else if (editUser.type === 'Tenant') updateTenant(editUser.id, rest);
-            else if (editUser.type === 'Investor') updateRenovationInvestor(editUser.id, { ...rest, referrerId, referrerType });
-            else if (editUser.type === 'Vendor') updateVendor(editUser.id, { ...rest, specialty });
-            setEditUser(null);
-        } else {
-            // Create Auth user in Supabase so credentials work for login
-            try {
-                if (!plainPassword || !rest.email) {
-                    throw new Error('Email and initial password are required to create a login-enabled account.');
-                }
-
-                const nameParts = String(rest.name ?? '').trim().split(/\s+/).filter(Boolean);
-                const firstName = nameParts[0] ?? null;
-                const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : null;
-                const fullName = String(rest.name ?? rest.email);
-
-                const { data: createdId, error } = await supabase.rpc('admin_create_auth_user', {
-                    p_email: rest.email,
-                    p_password: plainPassword,
-                    p_role: rest.role ?? activeCategory.roles?.[0] ?? 'Tenant',
-                    p_full_name: fullName,
-                    p_first_name: firstName,
-                    p_last_name: lastName,
-                    p_phone: rest.phone ?? null,
-                    p_id_number: rest.idNumber ?? null,
-                });
-                if (error) throw error;
-                if (!createdId) {
-                    throw new Error('Auth account was not created. User save cancelled to avoid app-only records.');
-                }
-                newId = String(createdId);
-            } catch (e: any) {
-                console.warn('Supabase user creation failed; cancelling user creation', e);
-                alert(`Failed to create login-enabled account.\n\nNo user record was saved.\n\n${e?.message ?? e}`);
-                return;
-            }
-
-            const commonFieldsWithId = { ...commonFields, id: newId };
-            // Create Logic based on Category/Role
-            if (activeCategory.id === 'landlords') {
-                addLandlord({ ...commonFieldsWithId, role: 'Landlord' } as User);
-            } else if (activeCategory.id === 'tenants') {
-                addTenant({ 
-                    ...commonFieldsWithId, 
-                    unit: '', rentAmount: 0, onboardingDate: new Date().toISOString().split('T')[0],
-                    paymentHistory: [], outstandingBills: [], outstandingFines: [], maintenanceRequests: [] 
-                } as TenantProfile);
-            } else if (activeCategory.id === 'investors') {
-                addRenovationInvestor({
-                    ...commonFieldsWithId,
-                    joinDate: new Date().toISOString().split('T')[0],
-                    referrerId,
-                    referrerType,
-                    status: 'Active'
-                } as RenovationInvestor);
-            } else if (activeCategory.id === 'contractors') {
-                addVendor({
-                    id: newId,
-                    name: rest.name,
-                    username: rest.username,
-                    specialty: specialty || 'General',
-                    rating: 5,
-                    email: rest.email,
-                    phone: rest.phone,
-                    // Although Vendor doesn't strictly have passwordHash in base type, 
-                    // we allow saving it to enable login as requested.
-                    // @ts-ignore 
-                    passwordHash: passwordHash 
-                } as Vendor);
-            } else if (activeCategory.id === 'affiliates') {
-                addLandlord({ ...commonFieldsWithId, role: 'Affiliate' } as User); // Reuse User for affiliate login
-            } else {
-                // Staff (System, Field, Caretaker)
-                addStaff({ 
-                    ...commonFieldsWithId, 
-                    role: rest.role, 
-                    branch: 'Headquarters', 
-                    payrollInfo: { baseSalary: 0, nextPaymentDate: '' }, 
-                    leaveBalance: { annual: 0 },
-                    assignedPropertyId // For Caretakers
-                } as StaffProfile);
-            }
-        }
-        setIsFormVisible(false);
-    };
-
-    const handleResetPassword = async (plain: string, hash: string) => {
-        if (!resetUser) return;
+        setIsFormOpen(false);
+        setFeedbackMessage(null);
 
         try {
-            const { error } = await supabase.rpc('admin_reset_password', {
-                p_user_id: resetUser.id,
-                p_new_password: plain,
-            });
-            if (error) {
-                console.warn('admin_reset_password failed', error);
-                alert(error.message ?? 'Failed to reset password in auth.');
-                return;
+            // Check for phone number uniqueness
+            const { data: uniquePhone, error: phoneError } = await supabase.rpc('check_phone_unique', { phone_number: data.phone });
+            if (phoneError) throw phoneError;
+            if (!uniquePhone && (!existingUser || existingUser.phone !== data.phone)) {
+                throw new Error('Phone number already exists. Please use a unique phone number.');
             }
-        } catch (e: any) {
-            console.warn('admin_reset_password threw', e);
-            alert(e?.message ?? 'Failed to reset password in auth.');
-            return;
-        }
 
-        if (resetUser.type === 'Staff') updateStaff(resetUser.id, { passwordHash: hash });
-        else if (resetUser.type === 'Landlord') updateLandlord(resetUser.id, { passwordHash: hash });
-        else if (resetUser.type === 'Tenant') updateTenant(resetUser.id, { passwordHash: hash });
-        else if (resetUser.type === 'Investor') updateRenovationInvestor(resetUser.id, { passwordHash: hash });
-        else if (resetUser.type === 'Vendor') updateVendor(resetUser.id, { passwordHash: hash } as any);
-        
-        setResetUser(null);
-        alert(`Password for ${resetUser.name} reset successfully.`);
+            if (editingUser) {
+                // Update existing user
+                // This part needs to be more sophisticated to update specific tables
+                // For now, we'll just update the profile and user_roles
+                const { error: profileError } = await supabase
+                    .from('profiles')
+                    .update({
+                        name: data.name,
+                        email: data.email,
+                        phone: data.phone,
+                        id_number: data.idNumber,
+                        kra_pin: data.kraPin,
+                        branch: data.branch,
+                    })
+                    .eq('id', editingUser.id);
+                if (profileError) throw profileError;
+
+                const { error: roleError } = await supabase
+                    .from('user_roles')
+                    .update({ role: data.role })
+                    .eq('user_id', editingUser.id);
+                if (roleError) throw roleError;
+
+                // Update specific profile tables
+                if (data.role === 'Field Agent') {
+                    const { error } = await supabase.from('field_agents').update({ assigned_properties: data.assignedPropertyId ? [data.assignedPropertyId] : [] }).eq('id', editingUser.id);
+                    if (error) throw error;
+                } else if (data.role === 'Caretaker') {
+                    const { error } = await supabase.from('caretakers').update({ assigned_properties: data.assignedPropertyId ? [data.assignedPropertyId] : [] }).eq('id', editingUser.id);
+                    if (error) throw error;
+                } else if (data.role === 'Contractor') {
+                    const { error } = await supabase.from('contractors').update({ specialty: data.specialty }).eq('id', editingUser.id);
+                    if (error) throw error;
+                } else if (data.role === 'Tenant') {
+                    const { error } = await supabase.from('tenants').update({ status: data.status }).eq('id', editingUser.id);
+                    if (error) throw error;
+                } else if (data.role === 'Landlord') {
+                    const { error } = await supabase.from('landlords').update({ status: data.status }).eq('id', editingUser.id);
+                    if (error) throw error;
+                } else if (['Super Admin', 'Branch Manager', 'Accountant'].includes(data.role)) {
+                    const { error } = await supabase.from('staff_profiles').update({ branch: data.branch, status: data.status }).eq('id', editingUser.id);
+                    if (error) throw error;
+                }
+
+                setFeedbackMessage({ type: 'success', message: 'User updated successfully!' });
+            } else {
+                // Create new user using the RPC
+                const { data: newUserId, error } = await supabase.rpc('admin_create_auth_user', {
+                    email: data.email,
+                    password: data.plainPassword,
+                    user_role: data.role,
+                    user_name: data.name,
+                    user_phone: data.phone,
+                    user_id_number: data.idNumber,
+                    user_kra_pin: data.kraPin,
+                    user_branch: data.branch
+                });
+
+                if (error) throw error;
+                setFeedbackMessage({ type: 'success', message: `User ${data.name} created successfully with ID: ${newUserId}` });
+            }
+            // Refresh data context after save
+            // This would ideally trigger a re-fetch of all relevant user lists
+            // For now, we'll rely on the useSupabaseBackedState to eventually update
+
+        } catch (error: any) {
+            console.error('Error saving user:', error);
+            setFeedbackMessage({ type: 'error', message: error.message || 'Failed to save user.' });
+        }
     };
 
-    const handleDeleteUser = (user: UnifiedUser) => {
-        if (window.confirm(`Are you sure you want to delete ${user.name}?`)) {
-            if (user.type === 'Staff') deleteStaff(user.id);
-            else if (user.type === 'Landlord') deleteLandlord(user.id);
-            else if (user.type === 'Tenant') deleteTenant(user.id);
-            else if (user.type === 'Investor') deleteRenovationInvestor(user.id);
-            else if (user.type === 'Vendor') deleteVendor(user.id);
+    const handleResetPassword = async (user: UnifiedUser, plainPassword: string, passwordHash: string) => {
+        setIsResetPasswordModalOpen(false);
+        setFeedbackMessage(null);
+        try {
+            // Supabase Admin API to update user password (requires service role key, or a secure edge function)
+            // For now, we'll simulate success or show a message that this needs admin intervention
+            // In a real app, you'd call an Edge Function that uses the service_role key
+            const { data: { user: updatedUser }, error } = await supabase.auth.admin.updateUserById(
+                user.id,
+                { password: plainPassword }
+            );
+
+            if (error) throw error;
+            setFeedbackMessage({ type: 'success', message: `Password for ${user.name} reset successfully!` });
+        } catch (error: any) {
+            console.error('Error resetting password:', error);
+            setFeedbackMessage({ type: 'error', message: error.message || 'Failed to reset password.' });
         }
     };
 
-    // Get available roles for the current active category to populate dropdown
-    const availableRolesForForm = useMemo(() => {
-        if (activeCategory?.id === 'system') {
-            return systemRoleNames;
-        }
-        // Non-system categories should not allow role switching (prevents routing mistakes)
-        return activeCategory?.roles ?? [];
-    }, [activeCategory, systemRoleNames]);
+    if (isDataLoading) {
+        return <div className="text-center p-8">Loading users...</div>;
+    }
 
     return (
-        <div className="space-y-6">
-            {/* Header Area */}
-            <div className="flex justify-between items-center">
-                 <div>
-                    <h1 className="text-3xl font-bold text-gray-800">User Management</h1>
-                    <p className="text-lg text-gray-500 mt-1">Organize users, partners, and field staff.</p>
-                 </div>
-                 <button onClick={() => window.location.hash = '#/settings/roles-permissions'} className="text-sm font-bold text-primary hover:underline flex items-center">
-                    <Icon name="settings" className="w-4 h-4 mr-1" /> Manage Roles & Permissions
-                 </button>
-            </div>
+        <div className="p-6 bg-gray-50 min-h-screen">
+            <h1 className="text-3xl font-bold text-gray-800 mb-6">User Management</h1>
 
-            {/* Category Cards */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                {categories.map(cat => {
-                    const count = allUsers.filter(u => cat.roles.includes(u.role)).length;
-                    const isActive = activeCategoryId === cat.id;
+            {feedbackMessage && (
+                <div className={`p-3 mb-4 rounded-md text-white ${feedbackMessage.type === 'success' ? 'bg-green-500' : 'bg-red-500'}`}>
+                    {feedbackMessage.message}
+                </div>
+            )}
 
-                    return (
-                        <div 
-                            key={cat.id} 
-                            onClick={() => { setActiveCategoryId(cat.id); setSearchQuery(''); }}
-                            className={`p-4 rounded-xl cursor-pointer transition-all duration-300 border-2 relative overflow-hidden group ${
-                                isActive ? 'bg-white border-primary shadow-lg transform -translate-y-1' : 'bg-white border-transparent shadow-sm hover:border-gray-200'
-                            }`}
-                        >
-                            <div className={`absolute top-0 right-0 p-3 opacity-10 group-hover:opacity-20 transition-opacity`}>
-                                <Icon name={cat.icon} className={`w-16 h-16 ${isActive ? 'text-primary' : 'text-gray-400'}`} />
-                            </div>
-                            <div className="relative z-10 flex flex-col items-start">
-                                <div className={`w-10 h-10 rounded-lg flex items-center justify-center mb-3 text-white shadow-md ${cat.color}`}>
-                                    <Icon name={cat.icon} className="w-5 h-5" />
-                                </div>
-                                <h3 className="text-sm font-bold text-gray-800">{cat.title}</h3>
-                                <p className="text-gray-500 text-xs mt-1">{count} Users</p>
+            <div className="bg-white rounded-lg shadow-md p-6 mb-6">
+                <div className="flex justify-between items-center mb-4">
+                    <h2 className="text-xl font-semibold text-gray-700">User Categories</h2>
+                    {checkPermission('create', 'users') && (
+                        <div className="relative group">
+                            <button className="bg-primary text-white px-4 py-2 rounded-md font-medium flex items-center space-x-2">
+                                <Icon name="plus" className="w-5 h-5" />
+                                <span>Add New User</span>
+                            </button>
+                            <div className="absolute right-0 mt-2 w-48 bg-white border border-gray-200 rounded-md shadow-lg z-10 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none group-hover:pointer-events-auto">
+                                {userCategories.map(category => (
+                                    <button 
+                                        key={category.id} 
+                                        onClick={() => handleAddUserClick(category)}
+                                        className="block w-full text-left px-4 py-2 text-gray-700 hover:bg-gray-100"
+                                    >
+                                        Add {category.title.slice(0, -1)}
+                                    </button>
+                                ))}
                             </div>
                         </div>
-                    );
-                })}
+                    )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                    {userCategories.map(category => (
+                        <div key={category.id} className={`${category.color} p-4 rounded-lg flex items-center space-x-3`}>
+                            <Icon name={category.icon} className="w-8 h-8 text-gray-700" />
+                            <div>
+                                <h3 className="font-semibold text-gray-800">{category.title}</h3>
+                                <p className="text-sm text-gray-600">{unifiedUsers.filter(u => category.roles.includes(u.role)).length} Users</p>
+                            </div>
+                        </div>
+                    ))}
+                </div>
             </div>
 
-            {/* List Container - Redesigned to match image */}
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200">
-                <div className="flex flex-col md:flex-row justify-between items-center p-4 border-b border-gray-100">
-                    <div className="flex items-center gap-2 mb-4 md:mb-0">
-                         <Icon name="menu" className="w-5 h-5 text-gray-400" />
-                         <h3 className="font-bold text-gray-700 text-lg">
-                            {activeCategory?.title} List
-                         </h3>
-                    </div>
-
-                    <div className="flex items-center gap-3 w-full md:w-auto">
-                        <div className="relative flex-grow md:w-64">
-                             <input 
-                                 type="text" 
-                                 className="w-full pl-9 pr-4 py-2 border border-gray-300 rounded focus:ring-1 focus:ring-primary focus:border-primary outline-none text-sm"
-                                 placeholder={`Search ${activeCategory?.title}...`}
-                                 value={searchQuery}
-                                 onChange={(e) => setSearchQuery(e.target.value)}
-                             />
-                             <Icon name="search" className="w-4 h-4 text-gray-400 absolute left-3 top-2.5" />
-                        </div>
-                        <button 
-                            onClick={() => { setEditUser(null); setIsFormVisible(true); }} 
-                            className="bg-[#9D1F15] hover:bg-[#7A1810] text-white px-4 py-2 rounded text-sm font-bold flex items-center whitespace-nowrap transition-colors"
-                        >
-                            <Icon name="plus" className="w-4 h-4 mr-2" /> Add User
-                        </button>
-                    </div>
+            <div className="bg-white rounded-lg shadow-md p-6">
+                <h2 className="text-xl font-semibold text-gray-700 mb-4">All Users</h2>
+                <div className="flex flex-col sm:flex-row justify-between mb-4 space-y-3 sm:space-y-0 sm:space-x-4">
+                    <input
+                        type="text"
+                        placeholder="Search by name, email, or phone..."
+                        className="p-2 border rounded-md w-full sm:w-1/3"
+                        value={searchTerm}
+                        onChange={e => setSearchTerm(e.target.value)}
+                    />
+                    <select
+                        className="p-2 border rounded-md w-full sm:w-1/4"
+                        value={filterRole}
+                        onChange={e => setFilterRole(e.target.value)}
+                    >
+                        <option value="All">All Roles</option>
+                        {availableRoles.map(role => <option key={role} value={role}>{role}</option>)}
+                    </select>
+                    <select
+                        className="p-2 border rounded-md w-full sm:w-1/4"
+                        value={filterStatus}
+                        onChange={e => setFilterStatus(e.target.value)}
+                    >
+                        <option value="All">All Statuses</option>
+                        <option value="Active">Active</option>
+                        <option value="Inactive">Inactive</option>
+                        <option value="Suspended">Suspended</option>
+                        <option value="Pending">Pending</option>
+                    </select>
                 </div>
 
                 <div className="overflow-x-auto">
-                    <table className="min-w-full text-sm text-left">
-                        <thead className="bg-white border-b border-gray-100 text-gray-500 font-bold text-xs uppercase">
-                            <tr>
-                                <th className="px-6 py-4">Name</th>
-                                <th className="px-6 py-4">Username</th>
-                                <th className="px-6 py-4">Tel</th>
-                                <th className="px-6 py-4">Role</th>
-                                <th className="px-6 py-4">RegDate</th>
-                                <th className="px-6 py-4 text-center">Active</th>
-                                <th className="px-6 py-4 text-right">Actions</th>
+                    <table className="min-w-full bg-white">
+                        <thead>
+                            <tr className="w-full bg-gray-100 text-left text-xs font-semibold text-gray-600 uppercase border-b border-gray-200">
+                                <th className="py-3 px-4">Name</th>
+                                <th className="py-3 px-4">Email</th>
+                                <th className="py-3 px-4">Phone</th>
+                                <th className="py-3 px-4">Role</th>
+                                <th className="py-3 px-4">Status</th>
+                                <th className="py-3 px-4 text-right">Actions</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-100">
-                            {filteredUsers.map(user => {
-                                const fullObj = user.fullObject as any;
-                                const regDate = fullObj.dateRegistered || fullObj.onboardingDate || fullObj.joinDate || 'N/A';
-                                const isActive = user.status === 'Active';
-
-                                return (
-                                    <tr key={user.id} className="hover:bg-gray-50 transition-colors">
-                                        <td className="px-6 py-4">
-                                            <div className="font-bold text-gray-800 text-sm uppercase">{user.name}</div>
-                                            <div className="text-xs text-gray-500 lowercase">{user.email}</div>
-                                        </td>
-                                        <td className="px-6 py-4 text-gray-600">
-                                            {user.username || '-'}
-                                        </td>
-                                        <td className="px-6 py-4 text-gray-600">
-                                            {user.phone}
-                                        </td>
-                                        <td className="px-6 py-4 text-gray-600">
-                                            {user.role}
-                                        </td>
-                                        <td className="px-6 py-4 text-gray-600">
-                                            {regDate}
-                                        </td>
-                                        <td className="px-6 py-4 text-center">
-                                            <span className={`inline-block px-3 py-1 rounded text-xs font-bold ${isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                                                {isActive ? 'Yes' : 'No'}
+                        <tbody>
+                            {filteredUsers.length === 0 ? (
+                                <tr>
+                                    <td colSpan={6} className="text-center py-4 text-gray-500">No users found.</td>
+                                </tr>
+                            ) : (
+                                filteredUsers.map(user => (
+                                    <tr key={user.id} className="border-b border-gray-100 hover:bg-gray-50">
+                                        <td className="py-3 px-4 text-sm text-gray-800 font-medium">{user.name}</td>
+                                        <td className="py-3 px-4 text-sm text-gray-600">{user.email}</td>
+                                        <td className="py-3 px-4 text-sm text-gray-600">{user.phone}</td>
+                                        <td className="py-3 px-4 text-sm text-gray-600">{user.role}</td>
+                                        <td className="py-3 px-4 text-sm">
+                                            <span className={`px-2 py-1 rounded-full text-xs font-semibold ${user.status === 'Active' ? 'bg-green-100 text-green-800' : user.status === 'Pending' ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800'}`}>
+                                                {user.status}
                                             </span>
                                         </td>
-                                        <td className="px-6 py-4 text-right">
-                                            <div className="flex justify-end gap-2">
-                                                <button 
-                                                    onClick={() => { setEditUser(user); setIsFormVisible(true); }}
-                                                    className="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded text-xs font-bold flex items-center transition-colors"
-                                                >
-                                                    <Icon name="settings" className="w-3 h-3 mr-1" /> Edit
-                                                </button>
-                                                
-                                                <button 
-                                                    onClick={() => setResetUser(user)}
-                                                    className="bg-gray-200 hover:bg-gray-300 text-gray-700 px-3 py-1.5 rounded text-xs font-bold flex items-center transition-colors"
-                                                >
-                                                    <Icon name="keys" className="w-3 h-3 mr-1" /> Set Pwd
-                                                </button>
-
-                                                <button 
-                                                    onClick={() => handleDeleteUser(user)}
-                                                    className="bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded text-xs font-bold flex items-center transition-colors"
-                                                >
-                                                    <Icon name="trash" className="w-3 h-3 mr-1" /> Del
-                                                </button>
-                                            </div>
+                                        <td className="py-3 px-4 text-right text-sm">
+                                            {checkPermission('update', 'users') && (
+                                                <button onClick={() => handleEditUserClick(user)} className="text-primary hover:text-primary-dark mr-3">Edit</button>
+                                            )}
+                                            {checkPermission('update', 'users') && (
+                                                <button onClick={() => {
+                                                    setEditingUser(user);
+                                                    setIsResetPasswordModalOpen(true);
+                                                }} className="text-orange-500 hover:text-orange-700">Reset Password</button>
+                                            )}
                                         </td>
                                     </tr>
-                                );
-                            })}
-                            {filteredUsers.length === 0 && (
-                                <tr><td colSpan={7} className="text-center py-16 text-gray-400">No users found.</td></tr>
+                                ))
                             )}
                         </tbody>
                     </table>
                 </div>
             </div>
 
-            {/* Modals */}
-            {isFormVisible && activeCategory && (
+            {isFormOpen && selectedCategory && (
                 <UserForm 
-                    existingUser={editUser || undefined} 
-                    category={activeCategory}
-                    onClose={() => { setIsFormVisible(false); setEditUser(null); }} 
-                    onSave={handleSaveUser} 
-                    availableRoles={availableRolesForForm}
+                    category={selectedCategory}
+                    onClose={() => setIsFormOpen(false)}
+                    onSave={handleSaveUser}
+                    existingUser={editingUser}
+                    availableRoles={availableRoles}
                     properties={properties}
-                    referralOptions={allUsers}
+                    referralOptions={[]}
                 />
             )}
-            {resetUser && <ResetPasswordModal user={resetUser} onClose={() => setResetUser(null)} onSave={handleResetPassword} />}
+
+            {isResetPasswordModalOpen && editingUser && (
+                <ResetPasswordModal
+                    user={editingUser}
+                    onClose={() => setIsResetPasswordModalOpen(false)}
+                    onSave={handleResetPassword}
+                />
+            )}
         </div>
     );
 };

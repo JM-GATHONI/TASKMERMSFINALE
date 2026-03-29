@@ -1,7 +1,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { TenantProfile, Property, User, Unit, Task, TenantApplication, StaffProfile, FineRule, OffboardingRecord, GeospatialData, CommissionRule, DataContextType, LandlordApplication, DeductionRule, Bill, BillItem, Invoice, Vendor, Message, CommunicationTemplate, Workflow, CommunicationAutomationRule, AuditLogEntry, EscalationRule, ExternalTransaction, Overpayment, SystemSettings, PreventiveTask, IncomeSource, Fund, Investment, WithdrawalRequest, RenovationInvestor, RFTransaction, RenovationProjectBill, Notification, Quotation, Role, RolePermissions, ScheduledReport, TaxRecord, MarketplaceListing, Lead, FundiJob, MarketingBannerTemplate } from '../types';
+import { TenantProfile, Property, User, Unit, Task, TenantApplication, StaffProfile, FineRule, OffboardingRecord, GeospatialData, CommissionRule, DataContextType, LandlordApplication, DeductionRule, Bill, BillItem, Invoice, Vendor, Message, CommunicationTemplate, Workflow, CommunicationAutomationRule, AuditLogEntry, EscalationRule, ExternalTransaction, Overpayment, SystemSettings, PreventiveTask, IncomeSource, Fund, Investment, WithdrawalRequest, RenovationInvestor, RFTransaction, RenovationProjectBill, Notification, Quotation, Role, RolePermissions, ScheduledReport, TaxRecord, MarketplaceListing, Lead, FundiJob, MarketingBannerTemplate, FieldAgentProfile, ContractorProfile, CaretakerProfile } from '../types';
 import { GEOSPATIAL_DATA as INITIAL_GEOSPATIAL_DATA } from '../constants';
 import { websiteApi } from '../utils/websiteApi';
 import { supabase } from '../utils/supabaseClient';
@@ -89,6 +89,9 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const [applications, setApplications, applicationsStatus] = useSupabaseBackedState<TenantApplication[]>([], 'tm_applications_v11');
     const [landlordApplications, setLandlordApplications, landlordApplicationsStatus] = useSupabaseBackedState<LandlordApplication[]>([], 'tm_landlord_applications_v11');
     const [staff, setStaff, staffStatus] = useSupabaseBackedState<StaffProfile[]>([], 'tm_staff_v11');
+    const [fieldAgents, setFieldAgents, fieldAgentsStatus] = useSupabaseBackedState<FieldAgentProfile[]>([], 'tm_field_agents_v11');
+    const [contractors, setContractors, contractorsStatus] = useSupabaseBackedState<ContractorProfile[]>([], 'tm_contractors_v11');
+    const [caretakers, setCaretakers, caretakersStatus] = useSupabaseBackedState<CaretakerProfile[]>([], 'tm_caretakers_v11');
     const [fines, setFines, finesStatus] = useSupabaseBackedState<FineRule[]>([], 'tm_fines_v11'); 
     const [offboardingRecords, setOffboardingRecords, offboardingStatus] = useSupabaseBackedState<OffboardingRecord[]>([], 'tm_offboarding_v11');
     const [geospatialData, setGeospatialData, geospatialStatus] = useSupabaseBackedState<GeospatialData>(INITIAL_GEOSPATIAL_DATA, 'tm_geospatial_v11');
@@ -130,6 +133,9 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
       tenantsStatus.loading ||
       propertiesStatus.loading ||
       staffStatus.loading ||
+      fieldAgentsStatus.loading ||
+      contractorsStatus.loading ||
+      caretakersStatus.loading ||
       rolesStatus.loading;
 
     const queryClient = useQueryClient();
@@ -568,7 +574,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return (
         <DataContext.Provider value={{
             tenants, properties, landlords, tasks, quotations, applications, landlordApplications,
-            staff, fines, offboardingRecords, geospatialData, commissionRules, deductionRules,
+            staff, fieldAgents, contractors, caretakers, fines, offboardingRecords, geospatialData, commissionRules, deductionRules,
             bills, invoices, vendors, messages, notifications, templates, workflows, automationRules, auditLogs, escalationRules,
             externalTransactions, overpayments, systemSettings, preventiveTasks, incomeSources,
             funds, investments, withdrawals, renovationInvestors, rfTransactions, renovationProjectBills,
@@ -581,7 +587,7 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
             addTenant, updateTenant, deleteTenant, addProperty, updateProperty, deleteProperty,
             addUnitToProperty, addTask, updateTask, addQuotation, updateQuotation, addApplication, updateApplication, deleteApplication,
             addLandlordApplication, updateLandlordApplication, deleteLandlordApplication, addLandlord, updateLandlord, deleteLandlord,
-            addStaff, updateStaff, deleteStaff, addFine, updateFine, deleteFine, addOffboardingRecord,
+            addStaff, updateStaff, deleteStaff, setFieldAgents, setContractors, setCaretakers, addFine, updateFine, deleteFine, addOffboardingRecord,
             updateOffboardingRecord, addGeospatialNode, addCommissionRule, updateCommissionRule,
             deleteCommissionRule, addDeductionRule, updateDeductionRule, deleteDeductionRule,
             addBill, updateBill, deleteBill, addTenantBill, addInvoice, updateInvoice,

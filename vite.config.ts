@@ -8,6 +8,7 @@ export default defineConfig(({ mode }) => {
       server: {
         port: 3000,
         host: '0.0.0.0',
+        allowedHosts: ['3000-itx6vb7p6zb1q1t86dt82-c45eca65.us2.manus.computer', 'localhost', '127.0.0.1']
       },
       plugins: [react()],
       define: {
